@@ -3096,6 +3096,33 @@ abc`)).rejects.toBeTruthy();
 </rdf:RDF>`)).rejects.toBeTruthy();
       });
     });
+
+    describe('with characters split across chunks', () => {
+      const document = Buffer.from(`<?xml version="1.0"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:ex="http://example.org/">
+  <rdf:Description rdf:about="http://example.org/café">
+    <ex:title>é → 𝄞</ex:title>
+  </rdf:Description>
+</rdf:RDF>`);
+      const triple = quad('http://example.org/café', 'http://example.org/title', '"é → 𝄞"');
+
+      it('should parse a character split in two chunks', async() => {
+        const split = document.indexOf('→') + 1;
+        await expect(parseChunks(parser, [ document.subarray(0, split), document.subarray(split) ]))
+          .resolves.toBeRdfIsomorphic([ triple ]);
+      });
+
+      it('should parse characters split in chunks of one byte', async() => {
+        const bytes = [ ...document ].map(byte => Buffer.from([ byte ]));
+        await expect(parseChunks(parser, bytes)).resolves.toBeRdfIsomorphic([ triple ]);
+      });
+
+      it('should error on an incomplete character at the end', async() => {
+        await expect(parseChunks(parser, [ document, Buffer.from('→').subarray(0, 1) ]))
+          .rejects.toBeTruthy();
+      });
+    });
   });
 
   describe('an instance with disabled URI validation', () => {
@@ -3176,4 +3203,8 @@ abc`)).rejects.toBeTruthy();
 
 function parse(parser: RdfXmlParser, input: string): Promise<RDF.Quad[]> {
   return arrayifyStream(streamifyString(input).pipe(parser));
+}
+
+function parseChunks(parser: RdfXmlParser, chunks: Buffer[]): Promise<RDF.Quad[]> {
+  return arrayifyStream(streamifyArray(chunks).pipe(parser));
 }
