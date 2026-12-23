@@ -67,6 +67,8 @@ export class RdfXmlParser extends Transform implements RDF.Sink<EventEmitter, RD
   private readonly defaultGraph?: RDF.Quad_Graph;
   private readonly allowDuplicateRdfIds?: boolean;
   private readonly saxParser: SaxesParser<{ xmlns: true }>;
+  // Decodes the bytes of the stream, keeping the start of a character split across chunks until its end arrives
+  private readonly decoder = new TextDecoder();
   private readonly validateUri: boolean;
   private readonly iriValidationStrategy: IriValidationStrategy;
   private readonly parseUnsupportedVersions: boolean;
@@ -122,7 +124,7 @@ export class RdfXmlParser extends Transform implements RDF.Sink<EventEmitter, RD
   }
 
   public _transform(
-    chunk: Buffer | string,
+    chunk: Buffer,
     encoding: BufferEncoding,
     callback: (error?: Error | null, data?: any) => void,
   ): void {
@@ -134,8 +136,21 @@ export class RdfXmlParser extends Transform implements RDF.Sink<EventEmitter, RD
       }
     }
 
+    this.writeText(this.decoder.decode(chunk, { stream: true }), callback);
+  }
+
+  public _flush(callback: (error?: Error | null, data?: any) => void): void {
+    this.writeText(this.decoder.decode(), callback);
+  }
+
+  /**
+   * Parses the given text.
+   * @param {string} text The text to parse.
+   * @param callback The callback to call when parsed, with an error if parsing failed.
+   */
+  private writeText(text: string, callback: (error?: Error | null) => void): void {
     try {
-      this.saxParser.write(chunk);
+      this.saxParser.write(text);
     } catch (e) {
       return callback(<Error>e);
     }
