@@ -284,6 +284,14 @@ export class RdfXmlParser extends Transform implements RDF.Sink<EventEmitter, RD
       return;
     }
 
+    // Report declarations on this tag before emitting its quads. An empty namespace removes a binding.
+    for (const prefix in tag.ns) {
+      const iri = tag.ns[prefix];
+      if (iri && this.listenerCount('prefix') > 0) {
+        this.emit('prefix', prefix, this.dataFactory.namedNode(iri));
+      }
+    }
+
     const activeTag: IActiveTag = {};
     if (parentTag) {
       // Inherit properties from parent

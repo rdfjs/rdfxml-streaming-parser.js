@@ -48,6 +48,20 @@ fs.createReadStream('myfile.rdf')
   .on('end', () => console.log('All triples were parsed!'));
 ```
 
+### Read namespace declarations
+
+The [RDFJS `prefix` event](https://rdf.js.org/stream-spec/#stream-interface) reports each namespace declaration
+as a prefix string and a `NamedNode`. The default namespace uses an empty prefix (`''`).
+Redeclaring a prefix emits another event. Namespace undeclarations and declarations inside XML literals are ignored.
+
+```javascript
+fs.createReadStream('myfile.rdf')
+  .pipe(new RdfXmlParser())
+  .on('prefix', (prefix, iri) => console.log(prefix, iri.value))
+  .on('data', console.log)
+  .on('error', console.error);
+```
+
 ### Read all version attribute values
 
 ```javascript

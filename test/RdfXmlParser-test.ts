@@ -2549,6 +2549,22 @@ abc`)).rejects.toBeTruthy();
           ]);
       });
 
+      it('emits prefix events for namespace declarations and redefinitions', async() => {
+        const cb = jest.fn();
+        parser.on('prefix', cb);
+        await parse(parser, `<rdf:RDF xmlns:rdf="${RdfXmlParser.RDF}" xmlns:ex="http://example.org/">
+  <rdf:Description>
+    <ex:name xmlns:ex="http://example.org/nested/">A</ex:name>
+    <ex:name>B</ex:name>
+  </rdf:Description>
+</rdf:RDF>`);
+        expect(cb.mock.calls).toEqual([
+          [ 'rdf', DF.namedNode(RdfXmlParser.RDF) ],
+          [ 'ex', DF.namedNode('http://example.org/') ],
+          [ 'ex', DF.namedNode('http://example.org/nested/') ],
+        ]);
+      });
+
       it('rdf:version attribute on the root tag', async() => {
         const cb = jest.fn();
         parser.on('version', cb);
@@ -3160,6 +3176,21 @@ abc`)).rejects.toBeTruthy();
 </rdf:RDF>`);
       await expect(arrayifyStream(parser.import(stream))).resolves.toBeRdfIsomorphic([
         quad('http://example.org/resource/', 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', 'http://example.org/class/'),
+      ]);
+    });
+
+    it('emits the default prefix on the output stream, ignoring undeclarations and XML literal markup', async() => {
+      const stream = parser.import(streamifyString(`<rdf:RDF xmlns:rdf="${RdfXmlParser.RDF}" xmlns="http://example.org/">
+  <rdf:Description xmlns="">
+    <rdf:value rdf:parseType="Literal"><p xmlns="http://www.w3.org/1999/xhtml">text</p></rdf:value>
+  </rdf:Description>
+</rdf:RDF>`));
+      const cb = jest.fn();
+      stream.on('prefix', cb);
+      await arrayifyStream(stream);
+      expect(cb.mock.calls).toEqual([
+        [ 'rdf', DF.namedNode(RdfXmlParser.RDF) ],
+        [ '', DF.namedNode('http://example.org/') ],
       ]);
     });
 
